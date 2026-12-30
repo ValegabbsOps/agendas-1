@@ -59,11 +59,15 @@ function getDayOfWeekUtc(dateStr: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-function makeReferenceCode(slug: string, date: string): string {
-  const prefix = slug.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "AG";
-  const compactDate = date.replaceAll("-", "").slice(2, 6);
-  const rand = Math.floor(100 + Math.random() * 900);
-  return `${prefix}${compactDate}-${rand}`;
+const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function makeReferenceCode(): string {
+  let suffix = "";
+  for (let i = 0; i < 5; i += 1) {
+    const idx = Math.floor(Math.random() * REFERENCE_ALPHABET.length);
+    suffix += REFERENCE_ALPHABET[idx] ?? "A";
+  }
+  return `BK-${suffix}`;
 }
 
 export const firebaseRepository: SchedulingRepository = {
@@ -388,7 +392,7 @@ export const firebaseRepository: SchedulingRepository = {
         ...(valid.clientNotes ? { clientNotes: valid.clientNotes } : {}),
         source: valid.source ?? "manual",
         status: "confirmed",
-        referenceCode: makeReferenceCode(partner.slug, valid.date),
+        referenceCode: makeReferenceCode(),
         createdAt: new Date().toISOString(),
       };
 

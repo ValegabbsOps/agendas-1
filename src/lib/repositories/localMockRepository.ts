@@ -170,11 +170,36 @@ function getEffectiveBlocksForDate(
   return { closed: false, blocks: rule.blocks };
 }
 
-function generateReferenceCode(slug: string, date: string, count: number): string {
-  const prefix = slug.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "AG";
-  const compactDate = date.replaceAll("-", "").slice(2, 6);
-  const seq = String(count + 1).padStart(3, "0");
-  return `${prefix}${compactDate}-${seq}`;
+const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateReferenceCode(existingCodes: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    let suffix = "";
+    for (let i = 0; i < 5; i += 1) {
+      const idx = Math.floor(Math.random() * REFERENCE_ALPHABET.length);
+      suffix += REFERENCE_ALPHABET[idx] ?? "A";
+    }
+    const candidate = `BK-${suffix}`;
+    if (!existingCodes.has(candidate)) {
+      return candidate;
+    }
+  }
+  const fallback = Date.now().toString(36).toUpperCase().slice(-5).padStart(5, "0");
+  return `BK-${fallback}`;
+}
+
+export function syncLocalDemoBooking(record: BookingRecord): void {
+  if (isServerRuntime()) {
+    return;
+  }
+  const db = readDbSync(null);
+  const existingIdx = db.bookings.findIndex((b) => b.id === record.id);
+  if (existingIdx >= 0) {
+    db.bookings[existingIdx] = record;
+  } else {
+    db.bookings.push(record);
+  }
+  writeDbSync(null, db);
 }
 
 export async function resetLocalDemoDb(referenceDate?: Date): Promise<void> {
@@ -434,9 +459,7 @@ export const localMockRepository: SchedulingRepository = {
       source: valid.source ?? "manual",
       status: "confirmed",
       referenceCode: generateReferenceCode(
-        partner.slug,
-        valid.date,
-        db.bookings.length,
+        new Set(db.bookings.map((existing) => existing.referenceCode)),
       ),
       createdAt: nowIso,
     };

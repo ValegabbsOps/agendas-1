@@ -334,7 +334,12 @@ export function computeAvailableSlots(
   service: Pick<ServiceItem, "durationMinutes" | "bufferMinutes">,
   weeklySchedule: ReadonlyArray<WeeklyScheduleRule>,
   dateOverrides: ReadonlyArray<DateOverride>,
-  bookings: ReadonlyArray<BookingRecord>,
+  bookings: ReadonlyArray<
+    Pick<
+      BookingRecord,
+      "date" | "status" | "startTime" | "endTime" | "bufferMinutesSnapshot"
+    >
+  >,
   stepMinutes = 15,
 ): string[] {
   const duration = Math.max(0, service.durationMinutes);

@@ -213,7 +213,22 @@ export const createBookingInputSchema = z.object({
   source: bookingSourceSchema.optional(),
 });
 
+export const publicClientDetailsSchema = z.object({
+  clientName: z
+    .string()
+    .trim()
+    .min(2, { message: "nameTooShort" })
+    .max(100, { message: "descriptionTooLong" }),
+  clientEmail: z.string().trim().email({ message: "invalidEmail" }),
+  clientNotes: z
+    .string()
+    .trim()
+    .max(240, { message: "descriptionTooLong" })
+    .optional(),
+});
+
 export type ValidatedCreateBookingInput = z.infer<typeof createBookingInputSchema>;
+export type PublicClientDetailsValues = z.infer<typeof publicClientDetailsSchema>;
 
 export function hasTimeBlockOverlap(
   blocks: ReadonlyArray<{ start: string; end: string }>,

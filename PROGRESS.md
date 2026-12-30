@@ -14,7 +14,10 @@ Ao receber `"Continue pelo PROGRESS.md"`, leia `PROGRESS.md` e `docs/MASTER_PROM
   - **Concluído em (ISO):** `2026-12-30T15:36:04Z`
   - **Arquivos criados:** `docs/MASTER_PROMPTS.md`, `AGENTS.md`, `CLAUDE.md`, `.agents/skills/portfolio-chronicler/SKILL.md`, `PORTFOLIO.md`, `PROGRESS.md`
   - **Stop-Gate:** 5 arquivos obrigatórios validados + frontmatter YAML e limite < 350 linhas em `SKILL.md` + Zona 1 e Marco 00 presentes em `PORTFOLIO.md`.
-- [ ] **PROMPT 1** — Fundação Next.js + Tailwind v4 + `shadcn/ui` + Impeccable + `i18n` + Oklab Theme + Camada de Dados
+- [x] **PROMPT 1** — Fundação Next.js + Tailwind v4 + `shadcn/ui` + Impeccable + `i18n` + Oklab Theme + Camada de Dados
+  - **Concluído em (ISO):** `2026-12-30T15:41:34Z`
+  - **Arquivos criados:** `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `components.json`, `.env.example`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/components/providers/AppProviders.tsx`, `src/components/home/HomeValidationView.tsx`, `src/components/ui/*` (18 primitivos `shadcn/ui`), `src/types/domain.ts`, `src/lib/utils.ts`, `src/lib/theme.ts`, `src/lib/i18n/types.ts`, `src/lib/i18n/dictionaries/en-GB.ts`, `src/lib/i18n/dictionaries/pt-BR.ts`, `src/lib/i18n/formatters.ts`, `src/lib/i18n/LocaleContext.tsx`, `src/lib/validation/schemas.ts`, `src/lib/firebase/config.ts`, `src/lib/repositories/types.ts`, `src/lib/repositories/seed.ts`, `src/lib/repositories/localMockRepository.ts`, `src/lib/repositories/firebaseRepository.ts`, `src/lib/repositories/index.ts`.
+  - **Stop-Gate:** `npx tsc --noEmit` (0 erros); `npm run build` (0 erros, sem `.env.local`); `npx impeccable detect src/` (38 arquivos verificados, 0 achados P0/P1); testes de invariantes via `tsx` (`THEME_OK minContrast=5.44`, `I18N_OK`, `REPO_OK levels=0,1,2,3,4` com prevenção atômica de double-booking e buffer).
 - [ ] **PROMPT 2** — Sistema de Movimento + `<BrandMark />` + `<BrandSplash />` + Controles Light/Dark e Idioma + Motion Primitives + Lucide Animated
 - [ ] **PROMPT 3** — Autenticação (`/login`) + Onboarding Multi-Etapas (`/onboarding`)
 - [ ] **PROMPT 4** — Painel do Parceiro (`/dashboard`) + Calendário Mapa de Calor 5 níveis + Drawer do Dia + Configurações
@@ -25,4 +28,4 @@ Ao receber `"Continue pelo PROGRESS.md"`, leia `PROGRESS.md` e `docs/MASTER_PROM
 ---
 
 ## Registro de Pendências Externas (Não-Bloqueantes)
-*(Nenhuma registrada ainda — será atualizado caso o app opere em modo fallback local sem credenciais Firebase/Gemini.)*
+- **Credenciais Cloud (Firebase / Gemini):** `.env.local` ausente neste ambiente; a aplicação opera integralmente em modo `local-demo` (`localMockRepository` com seed `mayfair-atelier`, persistência em `localStorage` no browser e `/tmp/sched_local_demo_db.json` no servidor). Variáveis documentadas em `.env.example` (`GEMINI_API_KEY` estritamente server-side).

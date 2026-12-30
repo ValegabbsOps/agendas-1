@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/lib/auth/AuthContext";
 import { LocaleProvider } from "@/lib/i18n/LocaleContext";
 import { DEFAULT_LOCALE } from "@/lib/i18n/types";
 
@@ -22,10 +23,12 @@ export function AppProviders({ children }: AppProvidersProps) {
         disableTransitionOnChange
       >
         <LocaleProvider initialLocale={DEFAULT_LOCALE}>
-          <TooltipProvider delayDuration={150}>
-            {children}
-            <Toaster position="bottom-right" richColors />
-          </TooltipProvider>
+          <AuthProvider>
+            <TooltipProvider delayDuration={150}>
+              {children}
+              <Toaster position="bottom-right" richColors />
+            </TooltipProvider>
+          </AuthProvider>
         </LocaleProvider>
       </ThemeProvider>
     </MotionConfig>

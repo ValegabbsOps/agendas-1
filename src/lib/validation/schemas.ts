@@ -106,12 +106,21 @@ export const voiceSettingsSchema = z.object({
   greetingOverride: z.string().trim().max(240, { message: "descriptionTooLong" }).optional(),
 });
 
+const SAFE_DATA_IMAGE_RE =
+  /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+
+export const MAX_LOGO_DATA_URL_LENGTH = 400_000;
+
 export const optionalLogoUrlSchema = z
   .string()
   .trim()
   .refine(
     (value) => {
       if (!value) return true;
+      if (value.startsWith("data:")) {
+        if (value.length > MAX_LOGO_DATA_URL_LENGTH) return false;
+        return SAFE_DATA_IMAGE_RE.test(value);
+      }
       try {
         const parsed = new URL(value);
         return parsed.protocol === "https:" || parsed.protocol === "http:";
@@ -119,7 +128,7 @@ export const optionalLogoUrlSchema = z
         return false;
       }
     },
-    { message: "requiredField" },
+    { message: "invalidLogoUrl" },
   )
   .nullable();
 
@@ -205,3 +214,123 @@ export const createBookingInputSchema = z.object({
 });
 
 export type ValidatedCreateBookingInput = z.infer<typeof createBookingInputSchema>;
+
+export function hasTimeBlockOverlap(
+  blocks: ReadonlyArray<{ start: string; end: string }>,
+): boolean {
+  if (blocks.length < 2) {
+    return false;
+  }
+  const sorted = [...blocks].sort(
+    (a, b) => timeToMinutes(a.start) - timeToMinutes(b.start),
+  );
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = sorted[i - 1];
+    const curr = sorted[i];
+    if (!prev || !curr) continue;
+    if (timeToMinutes(curr.start) < timeToMinutes(prev.end)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export const authSignInSchema = z.object({
+  email: z.string().trim().email({ message: "invalidEmail" }),
+  password: z.string().min(6, { message: "passwordTooShort" }),
+});
+
+export const authSignUpSchema = z
+  .object({
+    displayName: z.string().trim().max(80, { message: "descriptionTooLong" }).optional(),
+    email: z.string().trim().email({ message: "invalidEmail" }),
+    password: z.string().min(6, { message: "passwordTooShort" }),
+    confirmPassword: z.string().min(6, { message: "passwordTooShort" }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "passwordsDoNotMatch",
+    path: ["confirmPassword"],
+  });
+
+export const onboardingServiceItemSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(2, { message: "nameTooShort" })
+    .max(80, { message: "descriptionTooLong" }),
+  description: z.string().trim().max(240, { message: "descriptionTooLong" }),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(15, { message: "durationOutOfRange" })
+    .max(240, { message: "durationOutOfRange" }),
+  bufferMinutes: z
+    .number()
+    .int()
+    .min(0, { message: "bufferOutOfRange" })
+    .max(60, { message: "bufferOutOfRange" }),
+  priceAmount: z.number().min(0, { message: "priceNegative" }),
+  active: z.boolean(),
+});
+
+export const onboardingScheduleDaySchema = z
+  .object({
+    dayOfWeek: dayOfWeekSchema,
+    enabled: z.boolean(),
+    blocks: z.array(timeBlockSchema),
+  })
+  .superRefine((day, ctx) => {
+    if (!day.enabled) {
+      return;
+    }
+    if (day.blocks.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "scheduleBlockRequired",
+        path: ["blocks"],
+      });
+      return;
+    }
+    if (hasTimeBlockOverlap(day.blocks)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "overlappingTimeBlocks",
+        path: ["blocks"],
+      });
+    }
+  });
+
+export const onboardingFormSchema = z.object({
+  businessName: z
+    .string()
+    .trim()
+    .min(2, { message: "nameTooShort" })
+    .max(80, { message: "descriptionTooLong" }),
+  category: businessCategorySchema,
+  description: z.string().trim().max(240, { message: "descriptionTooLong" }),
+  timezone: z.string().trim().min(2, { message: "requiredField" }),
+  currency: currencyCodeSchema,
+  slug: slugSchema,
+  brandColor: hexColorSchema,
+  logoUrl: optionalLogoUrlSchema,
+  services: z
+    .array(onboardingServiceItemSchema)
+    .min(1, { message: "atLeastOneActiveService" })
+    .refine((items) => items.some((item) => item.active), {
+      message: "atLeastOneActiveService",
+    }),
+  weeklySchedule: z
+    .array(onboardingScheduleDaySchema)
+    .length(7)
+    .refine((days) => days.some((day) => day.enabled), {
+      message: "atLeastOneOpenDay",
+    }),
+  voiceSettings: voiceSettingsSchema,
+});
+
+export type AuthSignInValues = z.infer<typeof authSignInSchema>;
+export type AuthSignUpValues = z.infer<typeof authSignUpSchema>;
+export type OnboardingServiceValue = z.infer<typeof onboardingServiceItemSchema>;
+export type OnboardingScheduleDayValue = z.infer<typeof onboardingScheduleDaySchema>;
+export type OnboardingFormValues = z.infer<typeof onboardingFormSchema>;

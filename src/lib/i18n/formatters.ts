@@ -75,3 +75,60 @@ export function formatCurrency(
     maximumFractionDigits: 2,
   }).format(amount);
 }
+
+/**
+ * Formats a calendar month heading, e.g.:
+ * en-GB: "December 2026"
+ * pt-BR: "dezembro de 2026"
+ */
+export function formatMonthYear(date: Date | string, locale: Locale): string {
+  const safeDate = toValidDate(date);
+  if (locale === "pt-BR") {
+    return format(safeDate, "MMMM 'de' yyyy", { locale: dateFnsPtBR });
+  }
+  return format(safeDate, "MMMM yyyy", { locale: dateFnsEnGB });
+}
+
+/**
+ * Formats compact weekday + day, e.g. "Mon 28" or "seg 28".
+ */
+export function formatDayMonthShort(date: Date | string, locale: Locale): string {
+  const safeDate = toValidDate(date);
+  return format(safeDate, "d MMM", { locale: getDateFnsLocale(locale) });
+}
+
+/**
+ * Formats a 7-day week range cleanly using locale conventions.
+ */
+export function formatWeekRange(
+  startDate: Date | string,
+  endDate: Date | string,
+  locale: Locale,
+): string {
+  const start = toValidDate(startDate);
+  const end = toValidDate(endDate);
+  const dfLocale = getDateFnsLocale(locale);
+  const sameMonth =
+    start.getFullYear() === end.getFullYear() &&
+    start.getMonth() === end.getMonth();
+  const sameYear = start.getFullYear() === end.getFullYear();
+
+  if (locale === "pt-BR") {
+    if (sameMonth) {
+      return `${format(start, "d", { locale: dfLocale })} – ${format(end, "d 'de' MMMM 'de' yyyy", { locale: dfLocale })}`;
+    }
+    if (sameYear) {
+      return `${format(start, "d 'de' MMM", { locale: dfLocale })} – ${format(end, "d 'de' MMM 'de' yyyy", { locale: dfLocale })}`;
+    }
+    return `${format(start, "d 'de' MMM 'de' yyyy", { locale: dfLocale })} – ${format(end, "d 'de' MMM 'de' yyyy", { locale: dfLocale })}`;
+  }
+
+  if (sameMonth) {
+    return `${format(start, "d", { locale: dfLocale })} – ${format(end, "d MMMM yyyy", { locale: dfLocale })}`;
+  }
+  if (sameYear) {
+    return `${format(start, "d MMM", { locale: dfLocale })} – ${format(end, "d MMM yyyy", { locale: dfLocale })}`;
+  }
+  return `${format(start, "d MMM yyyy", { locale: dfLocale })} – ${format(end, "d MMM yyyy", { locale: dfLocale })}`;
+}
+

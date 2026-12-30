@@ -12,18 +12,20 @@ export interface PartnerBrandHeaderProps {
   brandName?: string;
   logoUrl?: string | null;
   homeHref?: string;
+  showBrandMarkWithLogo?: boolean;
   actions?: ReactNode;
   className?: string;
 }
 
 /**
- * Placement 2 — compact top-left BrandMark (or partner logo) beside workspace/business name,
- * with global pill controls (LocaleSwitcher, ThemeToggle) on the right.
+ * Placement 2 — compact top-left BrandMark (with optional partner logo thumbnail)
+ * beside workspace/business name, with global pill controls (LocaleSwitcher, ThemeToggle) on the right.
  */
 export function PartnerBrandHeader({
   brandName,
   logoUrl,
   homeHref = "/",
+  showBrandMarkWithLogo = false,
   actions,
   className,
 }: PartnerBrandHeaderProps) {
@@ -46,6 +48,12 @@ export function PartnerBrandHeader({
           aria-label={t.brand.goHomeAria}
           className="flex min-w-0 items-center gap-2.5 rounded-md py-1 text-foreground transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)]"
         >
+          {showBrandMarkWithLogo || !showPartnerLogo ? (
+            <BrandMark size="md" decorative />
+          ) : null}
+          {showBrandMarkWithLogo && showPartnerLogo ? (
+            <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+          ) : null}
           {showPartnerLogo && logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- arbitrary tenant logo URLs across multi-tenant domains
             <img
@@ -54,9 +62,7 @@ export function PartnerBrandHeader({
               onError={() => setLogoFailed(true)}
               className="h-7 w-7 shrink-0 rounded-md object-contain"
             />
-          ) : (
-            <BrandMark size="md" decorative />
-          )}
+          ) : null}
           <span className="truncate text-sm font-semibold tracking-tight sm:text-base">
             {displayName}
           </span>

@@ -1,6 +1,10 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from "firebase/firestore";
 
 interface FirebasePublicConfig {
   apiKey: string | undefined;
@@ -9,6 +13,7 @@ interface FirebasePublicConfig {
   storageBucket: string | undefined;
   messagingSenderId: string | undefined;
   appId: string | undefined;
+  databaseId: string | undefined;
 }
 
 function readFirebaseConfig(): FirebasePublicConfig {
@@ -19,6 +24,7 @@ function readFirebaseConfig(): FirebasePublicConfig {
     storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    databaseId: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID,
   };
 }
 
@@ -74,6 +80,7 @@ export function getFirebaseApp(): FirebaseApp | null {
 
 /**
  * Safe lazy singleton Firestore getter. Returns null when unconfigured.
+ * Supports both default and named Firestore databases (e.g. Starter Tier).
  */
 export function getFirebaseDb(): Firestore | null {
   if (cachedDb) {
@@ -83,11 +90,19 @@ export function getFirebaseDb(): Firestore | null {
   if (!app) {
     return null;
   }
+  const databaseId = readFirebaseConfig().databaseId?.trim() || undefined;
   try {
-    cachedDb = getFirestore(app);
+    cachedDb = databaseId
+      ? initializeFirestore(app, { ignoreUndefinedProperties: true }, databaseId)
+      : initializeFirestore(app, { ignoreUndefinedProperties: true });
     return cachedDb;
   } catch {
-    return null;
+    try {
+      cachedDb = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+      return cachedDb;
+    } catch {
+      return null;
+    }
   }
 }
 

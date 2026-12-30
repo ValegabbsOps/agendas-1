@@ -12,6 +12,11 @@ service cloud.firestore {
         && request.auth.uid == get(/databases/$(database)/documents/partners/$(partnerId)).data.ownerUid;
     }
 
+    function isPublishedPartner(partnerId) {
+      return exists(/databases/$(database)/documents/partners/$(partnerId))
+        && get(/databases/$(database)/documents/partners/$(partnerId)).data.onboardingCompleted == true;
+    }
+
     function isValidSlug(slug) {
       return slug is string
         && slug.matches('^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$');
@@ -24,19 +29,19 @@ service cloud.firestore {
 
     function isValidIsoDate(value) {
       return value is string
-        && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+        && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
     function isValidTime(value) {
       return value is string
-        && value.matches('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+        && value.matches('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
     }
 
     function isValidEmail(value) {
       return value is string
         && value.size() >= 5
         && value.size() <= 160
-        && value.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+        && value.matches('^[^ @]+@[^ @]+[.][^ @]+$');
     }
 
     function isValidPartnerWrite(data) {
@@ -102,17 +107,17 @@ service cloud.firestore {
       allow delete: if false;
 
       match /services/{serviceId} {
-        allow read: if true;
+        allow read: if isPublishedPartner(partnerId) || isPartnerOwner(partnerId);
         allow write: if isPartnerOwner(partnerId);
       }
 
       match /weeklySchedule/{docId} {
-        allow read: if true;
+        allow read: if isPublishedPartner(partnerId) || isPartnerOwner(partnerId);
         allow write: if isPartnerOwner(partnerId);
       }
 
       match /dateOverrides/{docId} {
-        allow read: if true;
+        allow read: if isPublishedPartner(partnerId) || isPartnerOwner(partnerId);
         allow write: if isPartnerOwner(partnerId);
       }
 
@@ -131,9 +136,10 @@ service cloud.firestore {
       }
 
       match /slotLocks/{lockId} {
-        allow read: if isPartnerOwner(partnerId);
+        // Strictly non-PII occupancy windows used for public /[slug] slot calculation.
+        allow read: if isPublishedPartner(partnerId) || isPartnerOwner(partnerId);
 
-        // Atomic slot lock: only creatable when vacant and tied to a confirmed booking slot.
+        // Atomic slot lock: only creatable when vacant, zero PII fields allowed.
         allow create: if !exists(/databases/$(database)/documents/partners/$(partnerId)/slotLocks/$(lockId))
           && request.resource.data.keys().hasAll([
             'bookingId',
@@ -142,12 +148,25 @@ service cloud.firestore {
             'endTime',
             'status'
           ])
+          && request.resource.data.keys().hasOnly([
+            'bookingId',
+            'date',
+            'startTime',
+            'endTime',
+            'bufferMinutes',
+            'status',
+            'updatedAt'
+          ])
           && request.resource.data.bookingId is string
           && request.resource.data.bookingId.size() > 0
           && request.resource.data.status == 'confirmed'
           && isValidIsoDate(request.resource.data.date)
           && isValidTime(request.resource.data.startTime)
           && isValidTime(request.resource.data.endTime)
+          && (!('bufferMinutes' in request.resource.data)
+            || (request.resource.data.bufferMinutes is int
+              && request.resource.data.bufferMinutes >= 0
+              && request.resource.data.bufferMinutes <= 60))
           && lockId == (request.resource.data.date + '_' + request.resource.data.startTime.replace(':', ''));
 
         allow update, delete: if isPartnerOwner(partnerId);
@@ -155,7 +174,7 @@ service cloud.firestore {
     }
 
     match /slugs/{slug} {
-      allow read: if true;
+      allow read: if isValidSlug(slug);
 
       allow create: if isAuthenticated()
         && isValidSlug(slug)

@@ -12,7 +12,7 @@ import {
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
-import { getFirebaseDb } from "@/lib/firebase/config";
+import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase/config";
 import { createBookingInputSchema } from "@/lib/validation/schemas";
 import type {
   BookingRecord,
@@ -27,6 +27,46 @@ import {
   RepositoryError,
   type SchedulingRepository,
 } from "@/lib/repositories/types";
+
+interface SlotLockDoc {
+  bookingId?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  bufferMinutes?: number;
+  status?: string;
+  updatedAt?: string;
+}
+
+function slotLockToSanitisedBooking(
+  partnerId: string,
+  lockId: string,
+  lock: SlotLockDoc,
+): BookingRecord {
+  const startMin = timeToMinutes(lock.startTime);
+  const endMin = timeToMinutes(lock.endTime);
+  return {
+    id: lock.bookingId ?? lockId,
+    partnerId,
+    slug: "",
+    serviceId: "",
+    serviceNameSnapshot: "",
+    durationMinutesSnapshot: Math.max(0, endMin - startMin),
+    bufferMinutesSnapshot: lock.bufferMinutes ?? 0,
+    priceAmountSnapshot: 0,
+    currencySnapshot: "GBP",
+    date: lock.date,
+    startTime: lock.startTime,
+    endTime: lock.endTime,
+    timezone: "Europe/London",
+    clientName: "",
+    clientEmail: "",
+    source: "manual",
+    status: "confirmed",
+    referenceCode: "",
+    createdAt: lock.updatedAt ?? "",
+  };
+}
 
 function requireDb(): Firestore {
   const db = getFirebaseDb();
@@ -246,6 +286,29 @@ export const firebaseRepository: SchedulingRepository = {
     toDate: string,
   ): Promise<BookingRecord[]> {
     const db = requireDb();
+    const currentUser = getFirebaseAuth()?.currentUser ?? null;
+
+    if (!currentUser) {
+      // Public SSR and unauthenticated API routes read strictly non-PII slotLocks.
+      const locksQuery = query(
+        collection(db, "partners", partnerId, "slotLocks"),
+        where("date", ">=", fromDate),
+        where("date", "<=", toDate),
+      );
+      const lockSnap = await getDocs(locksQuery);
+      return lockSnap.docs
+        .map((entry) => ({
+          id: entry.id,
+          data: entry.data() as SlotLockDoc,
+        }))
+        .filter((entry) => entry.data.status === "confirmed")
+        .map((entry) => slotLockToSanitisedBooking(partnerId, entry.id, entry.data))
+        .sort((a, b) => {
+          const byDate = a.date.localeCompare(b.date);
+          return byDate !== 0 ? byDate : a.startTime.localeCompare(b.startTime);
+        });
+    }
+
     const q = query(
       collection(db, "partners", partnerId, "bookings"),
       where("date", ">=", fromDate),
@@ -284,16 +347,21 @@ export const firebaseRepository: SchedulingRepository = {
     }
 
     const resolvedPartnerId = partnerId;
-    const dayBookingsQuery = query(
-      collection(db, "partners", resolvedPartnerId, "bookings"),
+    // Read non-PII slotLocks for same-day overlap check (works unauthenticated and authenticated).
+    const dayLocksQuery = query(
+      collection(db, "partners", resolvedPartnerId, "slotLocks"),
       where("date", "==", valid.date),
-      where("status", "==", "confirmed"),
     );
-    // Read existing bookings snapshot for overlap check before committing lock + booking atomically.
-    const existingSnap = await getDocs(dayBookingsQuery);
-    const existingBookings = existingSnap.docs.map(
-      (entry) => entry.data() as BookingRecord,
-    );
+    const existingSnap = await getDocs(dayLocksQuery);
+    const existingBookings = existingSnap.docs
+      .map((entry) => ({
+        id: entry.id,
+        data: entry.data() as SlotLockDoc,
+      }))
+      .filter((entry) => entry.data.status === "confirmed")
+      .map((entry) =>
+        slotLockToSanitisedBooking(resolvedPartnerId, entry.id, entry.data),
+      );
 
     const slotLockId = `${valid.date}_${valid.startTime.replace(":", "")}`;
 

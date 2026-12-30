@@ -1,78 +1,96 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ArrowUpRight, Database, Layers, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useTheme } from "next-themes";
+import { BrandSplash } from "@/components/brand/BrandSplash";
 import {
-  ArrowUpRight,
-  CalendarDays,
-  Database,
-  LayoutDashboard,
-  LogIn,
-  Moon,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+  AnimatedCalendarIcon,
+  AnimatedCheckIcon,
+  AnimatedClockIcon,
+  AnimatedGlobeIcon,
+  AnimatedMicIcon,
+  AnimatedSparklesIcon,
+  AnimatedSunMoonIcon,
+} from "@/components/icons/AnimatedIcons";
+import {
+  AnimatedTabs,
+  type AnimatedTabItem,
+} from "@/components/motion/AnimatedTabs";
+import { MorphingSurface } from "@/components/motion/MorphingSurface";
+import { TransitionPanel } from "@/components/motion/TransitionPanel";
+import { CenteredBrandHero } from "@/components/shared/CenteredBrandHero";
+import { PartnerBrandHeader } from "@/components/shared/PartnerBrandHeader";
+import { PoweredByFooter } from "@/components/shared/PoweredByFooter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import type { DataMode } from "@/lib/repositories";
 import {
-  buildPartnerStyleObject,
   DEFAULT_BRAND_COLOR,
+  generatePartnerThemeVars,
   type ThemeMode,
 } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+import type { CSSProperties } from "react";
 
 export interface HomeValidationViewProps {
   dataMode: DataMode;
 }
 
+type PreviewTab = "palette" | "motion" | "runtime";
+
+const TAB_ORDER: ReadonlyArray<PreviewTab> = ["palette", "motion", "runtime"];
+const emptySubscribe = () => () => {};
+
 export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
-  const { locale, setLocale, t } = useLocale();
-  const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const { t } = useLocale();
+  const { resolvedTheme } = useTheme();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const [brandHex, setBrandHex] = useState(DEFAULT_BRAND_COLOR);
+  const [activeTab, setActiveTab] = useState<PreviewTab>("palette");
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [iconsActive, setIconsActive] = useState(false);
+  const [showSplashPreview, setShowSplashPreview] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (!showSplashPreview) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSplashPreview(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showSplashPreview]);
 
   const activeMode: ThemeMode =
     mounted && resolvedTheme === "dark" ? "dark" : "light";
-  const partnerStyle = buildPartnerStyleObject(DEFAULT_BRAND_COLOR, activeMode);
 
-  const routes = [
-    {
-      href: "/login",
-      label: t.nav.login,
-      description: t.home.routeLoginDesc,
-      icon: LogIn,
-    },
-    {
-      href: "/onboarding",
-      label: t.nav.onboarding,
-      description: t.home.routeOnboardingDesc,
-      icon: Sparkles,
-    },
-    {
-      href: "/dashboard",
-      label: t.nav.dashboard,
-      description: t.home.routeDashboardDesc,
-      icon: LayoutDashboard,
-    },
-    {
-      href: "/mayfair-atelier",
-      label: t.nav.publicBooking,
-      description: t.home.routePublicDesc,
-      icon: CalendarDays,
-    },
+  const themeVars = useMemo(
+    () => generatePartnerThemeVars(brandHex, activeMode),
+    [brandHex, activeMode],
+  );
+  const partnerStyle = themeVars as CSSProperties;
+
+  function handleTabChange(next: PreviewTab): void {
+    const prevIdx = TAB_ORDER.indexOf(activeTab);
+    const nextIdx = TAB_ORDER.indexOf(next);
+    setDirection(nextIdx >= prevIdx ? 1 : -1);
+    setActiveTab(next);
+  }
+
+  const swatches = [
+    { hex: "#0F766E", label: t.home.swatchTeal },
+    { hex: "#1E3A8A", label: t.home.swatchNavy },
+    { hex: "#9A3412", label: t.home.swatchTerracotta },
+    { hex: "#3F6212", label: t.home.swatchMoss },
   ] as const;
 
   const heatLevels = [
@@ -83,171 +101,339 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
     { level: 4, label: t.heatmap.level4 },
   ] as const;
 
+  const tabs: ReadonlyArray<AnimatedTabItem<PreviewTab>> = [
+    {
+      value: "palette",
+      label: t.home.tabPalette,
+      icon: <Layers className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      value: "motion",
+      label: t.home.tabMotion,
+      icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+    {
+      value: "runtime",
+      label: t.home.tabRuntime,
+      icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />,
+    },
+  ];
+
+  const routes = [
+    {
+      href: "/login",
+      label: t.nav.login,
+      description: t.home.routeLoginDesc,
+      icon: <AnimatedGlobeIcon size={18} active={false} />,
+    },
+    {
+      href: "/onboarding",
+      label: t.nav.onboarding,
+      description: t.home.routeOnboardingDesc,
+      icon: <AnimatedSparklesIcon size={18} active={false} />,
+    },
+    {
+      href: "/dashboard",
+      label: t.nav.dashboard,
+      description: t.home.routeDashboardDesc,
+      icon: <AnimatedCalendarIcon size={18} active={false} />,
+    },
+    {
+      href: "/mayfair-atelier",
+      label: t.nav.publicBooking,
+      description: t.home.routePublicDesc,
+      icon: <AnimatedMicIcon size={18} active={false} />,
+    },
+  ] as const;
+
+  const animatedIconDemos = [
+    {
+      key: "calendar",
+      label: t.home.iconLabelCalendar,
+      node: <AnimatedCalendarIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "check",
+      label: t.home.iconLabelCheck,
+      node: <AnimatedCheckIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "clock",
+      label: t.home.iconLabelClock,
+      node: <AnimatedClockIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "mic",
+      label: t.home.iconLabelMic,
+      node: <AnimatedMicIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "sparkles",
+      label: t.home.iconLabelSparkles,
+      node: <AnimatedSparklesIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "sunmoon",
+      label: t.home.iconLabelSunMoon,
+      node: <AnimatedSunMoonIcon size={20} active={iconsActive} />,
+    },
+    {
+      key: "globe",
+      label: t.home.iconLabelGlobe,
+      node: <AnimatedGlobeIcon size={20} active={iconsActive} />,
+    },
+  ] as const;
+
+  if (showSplashPreview) {
+    return (
+      <BrandSplash
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowSplashPreview(false)}
+          >
+            {t.home.closeSplashButton}
+          </Button>
+        }
+      />
+    );
+  }
+
   return (
-    <main
+    <div
       style={partnerStyle}
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10 md:px-10 md:py-16"
+      className="flex min-h-dvh w-full flex-1 flex-col bg-background text-foreground"
     >
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
-        <div className="flex items-center gap-3">
+      <PartnerBrandHeader />
+
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-4 py-10 sm:px-6 md:py-16">
+        <CenteredBrandHero title={t.home.title} subtitle={t.home.subtitle}>
           <Badge variant="outline" className="gap-1.5 font-mono text-xs">
             <Database className="h-3.5 w-3.5" aria-hidden="true" />
             {dataMode === "firebase"
               ? t.common.dataModeFirebase
               : t.common.dataModeLocalDemo}
           </Badge>
-          <span className="text-xs font-medium text-muted-foreground">
-            {t.home.badge}
-          </span>
-        </div>
+          <span className="text-xs text-muted-foreground">{t.home.badge}</span>
+        </CenteredBrandHero>
 
-        <div className="flex items-center gap-2">
-          <div
-            role="group"
-            aria-label={t.common.languageLabel}
-            className="inline-flex items-center rounded-md border border-border bg-card p-0.5"
-          >
-            <Button
-              type="button"
-              variant={locale === "en-GB" ? "secondary" : "ghost"}
+        <section
+          aria-label={t.home.previewTabsAria}
+          className="flex flex-col gap-6 border-y border-border/80 py-8"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <AnimatedTabs
+              items={tabs}
+              value={activeTab}
+              onValueChange={handleTabChange}
+              layoutId="home-preview-tabs"
+              idPrefix="home-preview"
+              ariaLabel={t.home.previewTabsAria}
               size="sm"
-              className="h-7 px-2.5 text-xs font-mono"
-              aria-pressed={locale === "en-GB"}
-              aria-label={t.common.switchToEnglish}
-              onClick={() => setLocale("en-GB")}
-            >
-              EN-GB
-            </Button>
-            <Button
-              type="button"
-              variant={locale === "pt-BR" ? "secondary" : "ghost"}
-              size="sm"
-              className="h-7 px-2.5 text-xs font-mono"
-              aria-pressed={locale === "pt-BR"}
-              aria-label={t.common.switchToPortuguese}
-              onClick={() => setLocale("pt-BR")}
-            >
-              PT-BR
-            </Button>
+            />
+
+            <p className="font-mono text-xs tabular-nums text-muted-foreground">
+              {activeMode === "dark" ? t.home.heatModeDark : t.home.heatModeLight}{" "}
+              · {brandHex}
+            </p>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 px-3 text-xs"
-            aria-label={t.theme.toggleAria}
-            onClick={() => setTheme(activeMode === "dark" ? "light" : "dark")}
+          <TransitionPanel
+            activeKey={activeTab}
+            direction={direction}
+            id={`home-preview-panel-${activeTab}`}
+            role="tabpanel"
+            ariaLabelledBy={`home-preview-tab-${activeTab}`}
           >
-            {activeMode === "dark" ? (
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{activeMode === "dark" ? t.theme.light : t.theme.dark}</span>
-          </Button>
-        </div>
-      </header>
+            {activeTab === "palette" ? (
+              <div className="flex flex-col gap-5 pt-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-base font-semibold tracking-tight text-foreground">
+                      {t.home.tokensHeading}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {t.home.paletteContrastNote}
+                    </p>
+                  </div>
 
-      <section className="flex flex-col gap-4 max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-          {t.home.title}
-        </h1>
-        <p className="text-base leading-relaxed text-muted-foreground">
-          {t.home.subtitle}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {dataMode === "firebase"
-            ? t.common.dataModeFirebaseHint
-            : t.common.dataModeLocalDemoHint}
-        </p>
-      </section>
+                  <div
+                    role="group"
+                    aria-label={t.home.paletteAccentLabel}
+                    className="flex shrink-0 flex-wrap items-center gap-2"
+                  >
+                    {swatches.map((swatch) => {
+                      const isSelected = swatch.hex === brandHex;
+                      return (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          onClick={() => setBrandHex(swatch.hex)}
+                          aria-label={`${t.home.paletteAccentLabel}: ${swatch.label}`}
+                          aria-pressed={isSelected}
+                          title={swatch.label}
+                          className={cn(
+                            "flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                            isSelected &&
+                              "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+                          )}
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
 
-      <Separator />
-
-      <section className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              <h2>{t.home.environmentHeading}</h2>
-            </CardTitle>
-            <CardDescription className="text-sm leading-relaxed">
-              {t.home.environmentBody}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t.home.typographySampleLabel}
-              </p>
-              <p className="mt-1.5 font-mono text-xs tabular-nums text-foreground">
-                {t.home.typographyMonoSample}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t.common.noPaymentCollected}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              <h2>{t.home.tokensHeading}</h2>
-            </CardTitle>
-            <CardDescription className="text-sm leading-relaxed">
-              {t.heatmap.legendLabel} · {DEFAULT_BRAND_COLOR} ({activeMode})
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-5 gap-2">
-            {heatLevels.map((item) => (
-              <div
-                key={item.level}
-                style={{
-                  backgroundColor: `var(--heat-${item.level})`,
-                  color: `var(--heat-${item.level}-fg)`,
-                }}
-                className="flex flex-col items-center justify-center rounded-md border border-border/60 px-2 py-3 text-center"
-              >
-                <span className="font-mono text-xs font-semibold tabular-nums">
-                  {item.level}
-                </span>
-                <span className="mt-0.5 text-xs">{item.label}</span>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                  {heatLevels.map((item) => {
+                    const hex = themeVars[`--heat-${item.level}`] ?? "";
+                    return (
+                      <div
+                        key={item.level}
+                        style={{
+                          backgroundColor: `var(--heat-${item.level})`,
+                          color: `var(--heat-${item.level}-fg)`,
+                        }}
+                        className="flex min-h-24 flex-col items-center justify-between rounded-lg px-2.5 py-3 text-center transition-colors"
+                      >
+                        <span className="font-mono text-xs font-semibold tabular-nums">
+                          {item.level}
+                        </span>
+                        <span className="text-xs font-medium">{item.label}</span>
+                        <span className="font-mono text-xs tabular-nums opacity-85">
+                          {hex}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      </section>
+            ) : null}
 
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
-            {t.home.routesHeading}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.home.routesBody}</p>
-        </div>
+            {activeTab === "motion" ? (
+              <div className="flex flex-col gap-5 pt-1">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="max-w-lg">
+                    <h2 className="text-base font-semibold tracking-tight text-foreground">
+                      {t.home.motionHeading}
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      {t.home.motionBody}
+                    </p>
+                  </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          {routes.map((route) => {
-            const Icon = route.icon;
-            return (
-              <Link
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={iconsActive ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setIconsActive((prev) => !prev)}
+                    >
+                      {iconsActive
+                        ? t.home.resetIconState
+                        : t.home.toggleIconActive}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowSplashPreview(true)}
+                    >
+                      {t.home.previewSplashButton}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+                  {animatedIconDemos.map((demo) => (
+                    <div
+                      key={demo.key}
+                      className="flex flex-col items-center justify-center gap-2 rounded-lg bg-muted/60 px-2 py-4 text-foreground"
+                    >
+                      {demo.node}
+                      <span className="text-xs text-muted-foreground">
+                        {demo.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {activeTab === "runtime" ? (
+              <div className="flex flex-col gap-4 pt-1">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-foreground">
+                    {t.home.environmentHeading}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {t.home.environmentBody}
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg bg-muted/60 p-4">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {t.home.activeModeLabel}
+                    </p>
+                    <p className="mt-1 font-mono text-xs font-semibold text-foreground">
+                      {dataMode === "firebase"
+                        ? t.common.dataModeFirebase
+                        : t.common.dataModeLocalDemo}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                      {dataMode === "firebase"
+                        ? t.common.dataModeFirebaseHint
+                        : t.common.dataModeLocalDemoHint}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-muted/60 p-4">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {t.home.typographySampleLabel}
+                    </p>
+                    <p className="mt-2 font-mono text-xs tabular-nums text-foreground">
+                      {t.home.typographyMonoSample}
+                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {t.common.informativePriceNote}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </TransitionPanel>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              {t.home.routesHeading}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t.home.routesBody}</p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {routes.map((route) => (
+              <MorphingSurface
                 key={route.href}
                 href={route.href}
-                className="group flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)]"
+                className="group flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:border-[var(--brand-primary)]"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex min-w-0 items-start gap-3">
                   <div
-                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--brand-border)]"
+                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
                     style={{
                       backgroundColor: "var(--brand-soft)",
                       color: "var(--brand-soft-foreground)",
                     }}
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {route.icon}
                   </div>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-sm font-medium text-foreground">
                         {route.label}
                       </span>
@@ -264,11 +450,13 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
                   className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-    </main>
+              </MorphingSurface>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <PoweredByFooter showNoPaymentNote />
+    </div>
   );
 }

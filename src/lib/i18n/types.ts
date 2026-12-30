@@ -38,6 +38,18 @@ export interface Dictionary {
     copyLink: string;
     linkCopied: string;
     minutesUnit: string;
+    shortLocaleEn: string;
+    shortLocalePt: string;
+    englishUkLabel: string;
+    portugueseBrLabel: string;
+    localeSwitchedToEnglish: string;
+    localeSwitchedToPortuguese: string;
+  };
+  brand: {
+    markAria: string;
+    splashCaption: string;
+    poweredByLine: string;
+    goHomeAria: string;
   };
   nav: {
     home: string;
@@ -54,6 +66,8 @@ export interface Dictionary {
     dark: string;
     system: string;
     toggleAria: string;
+    switchToLight: string;
+    switchToDark: string;
   };
   home: {
     badge: string;
@@ -72,6 +86,32 @@ export interface Dictionary {
     routePublicDesc: string;
     tokensHeading: string;
     heatLevelPrefix: string;
+    previewTabsAria: string;
+    tabPalette: string;
+    tabMotion: string;
+    tabRuntime: string;
+    paletteAccentLabel: string;
+    paletteContrastNote: string;
+    swatchTeal: string;
+    swatchNavy: string;
+    swatchTerracotta: string;
+    swatchMoss: string;
+    motionHeading: string;
+    motionBody: string;
+    toggleIconActive: string;
+    resetIconState: string;
+    previewSplashButton: string;
+    closeSplashButton: string;
+    iconLabelCalendar: string;
+    iconLabelCheck: string;
+    iconLabelClock: string;
+    iconLabelMic: string;
+    iconLabelSparkles: string;
+    iconLabelSunMoon: string;
+    iconLabelGlobe: string;
+    activeModeLabel: string;
+    heatModeLight: string;
+    heatModeDark: string;
   };
   auth: {
     title: string;

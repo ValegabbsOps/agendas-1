@@ -416,7 +416,7 @@ export function BrandVoiceSettingsPanel({
               </Label>
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {formatTemplate(t.onboarding.identity.charCounterTemplate, {
-                  current: description.length,
+                  count: description.length,
                   max: 400,
                 })}
               </span>
@@ -847,7 +847,7 @@ export function BrandVoiceSettingsPanel({
               </Label>
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {formatTemplate(t.onboarding.voice.charCounterTemplate, {
-                  current: greetingOverride.length,
+                  count: greetingOverride.length,
                   max: 240,
                 })}
               </span>

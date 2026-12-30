@@ -697,7 +697,7 @@ export function PublicBookingExperience({
                     </span>
                   </div>
 
-                  <ol className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
+                  <ol className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
                     {progressSteps.map((item, idx) => {
                       const isCurrent = item.index === step;
                       const isCompleted = item.index < step;

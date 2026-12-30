@@ -459,7 +459,7 @@ export function DashboardView() {
             ) : null}
           </div>
 
-          <div className="overflow-x-auto pb-0.5">
+          <div className="no-scrollbar overflow-x-auto pb-0.5">
             <AnimatedTabs<DashboardTab>
               items={dashboardTabs}
               value={activeTab}

@@ -112,6 +112,27 @@ export interface Dictionary {
     activeModeLabel: string;
     heatModeLight: string;
     heatModeDark: string;
+    ctaDashboard: string;
+    ctaPublicBooking: string;
+    ctaSignIn: string;
+    pillarsHeading: string;
+    pillarsBody: string;
+    pillarPartnerLabel: string;
+    pillarPartnerTitle: string;
+    pillarPartnerBody: string;
+    pillarPartnerBullet1: string;
+    pillarPartnerBullet2: string;
+    pillarPartnerBullet3: string;
+    pillarPartnerCta: string;
+    pillarPublicLabel: string;
+    pillarPublicTitle: string;
+    pillarPublicBody: string;
+    pillarPublicBullet1: string;
+    pillarPublicBullet2: string;
+    pillarPublicBullet3: string;
+    pillarPublicCta: string;
+    contrastRatioPrefix: string;
+    heatmapLiveNote: string;
   };
   auth: {
     title: string;

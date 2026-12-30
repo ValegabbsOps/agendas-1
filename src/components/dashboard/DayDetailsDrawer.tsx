@@ -50,6 +50,12 @@ import {
 } from "@/lib/onboarding/helpers";
 import { getRepository, RepositoryError } from "@/lib/repositories";
 import {
+  sanitizeClientName,
+  sanitizeClientNotes,
+  sanitizeEmail,
+  sanitizeSingleLine,
+} from "@/lib/security/sanitize";
+import {
   blocksHaveOverlap,
   computeAvailableSlots,
   computeDayOccupancy,
@@ -323,6 +329,8 @@ function DrawerBody({
       return;
     }
 
+    const cleanedCustomReason = sanitizeSingleLine(customReason, 180);
+
     setBusyOverride(true);
     try {
       await getRepository().upsertDateOverride({
@@ -331,7 +339,7 @@ function DrawerBody({
         date: dateStr,
         type: "custom_hours",
         blocks: customBlocks.map((b) => ({ ...b })),
-        ...(customReason.trim() ? { reason: customReason.trim() } : {}),
+        ...(cleanedCustomReason ? { reason: cleanedCustomReason } : {}),
         updatedAt: new Date().toISOString(),
       });
       setCustomHoursOpen(false);
@@ -348,11 +356,12 @@ function DrawerBody({
 
   async function handleConfirmCancel(bookingId: string) {
     setBusyCancelId(bookingId);
+    const cleanedReason = sanitizeSingleLine(cancelReason, 180);
     try {
       await getRepository().cancelBooking(
         partner.id,
         bookingId,
-        cancelReason.trim() || undefined,
+        cleanedReason || undefined,
       );
       setCancelTargetId(null);
       setCancelReason("");
@@ -385,15 +394,17 @@ function DrawerBody({
       return;
     }
 
+    const cleanedNotes = sanitizeClientNotes(clientNotes);
+
     const parsed = createBookingInputSchema.safeParse({
       partnerId: partner.id,
       slug: partner.slug,
       serviceId: selectedService.id,
       date: dateStr,
       startTime: effectiveSelectedSlot,
-      clientName,
-      clientEmail,
-      ...(clientNotes.trim() ? { clientNotes: clientNotes.trim() } : {}),
+      clientName: sanitizeClientName(clientName),
+      clientEmail: sanitizeEmail(clientEmail),
+      ...(cleanedNotes ? { clientNotes: cleanedNotes } : {}),
       source: "partner",
     });
 

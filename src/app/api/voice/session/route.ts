@@ -2,6 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getRepository } from "@/lib/repositories";
 import { formatIsoDateInTimezone } from "@/lib/scheduling/publicAvailability";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/security/rateLimit";
+import { sanitizeSingleLine } from "@/lib/security/sanitize";
 import { localeSchema, slugSchema } from "@/lib/validation/schemas";
 import {
   buildVoiceGreeting,
@@ -14,6 +20,11 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
+};
+
+const VOICE_SESSION_RATE_LIMIT = {
+  limit: 25,
+  windowMs: 60_000,
 };
 
 const sessionRequestSchema = z.object({
@@ -118,7 +129,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const raw = body as Record<string, unknown>;
   const parsed = sessionRequestSchema.safeParse({
-    slug: typeof raw.slug === "string" ? raw.slug.trim().toLowerCase() : "",
+    slug:
+      typeof raw.slug === "string"
+        ? sanitizeSingleLine(raw.slug, 48).toLowerCase()
+        : "",
     uiLocale: raw.uiLocale ?? "en-GB",
   });
 
@@ -130,6 +144,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       },
       { status: 400, headers: NO_STORE_HEADERS },
     );
+  }
+
+  const clientIp = getClientIp(request);
+  const rateCheck = checkRateLimit({
+    key: `voice-session:${clientIp}:${parsed.data.slug}`,
+    limit: VOICE_SESSION_RATE_LIMIT.limit,
+    windowMs: VOICE_SESSION_RATE_LIMIT.windowMs,
+  });
+  if (!rateCheck.allowed) {
+    return rateLimitExceededResponse(rateCheck.retryAfterSeconds);
   }
 
   const repo = getRepository();

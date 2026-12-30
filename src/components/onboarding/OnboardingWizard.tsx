@@ -32,6 +32,11 @@ import {
 } from "@/lib/onboarding/helpers";
 import { RepositoryError, getRepository } from "@/lib/repositories";
 import {
+  sanitizeBusinessName,
+  sanitizeDescription,
+  sanitizeSingleLine,
+} from "@/lib/security/sanitize";
+import {
   DEFAULT_BRAND_COLOR,
   buildPartnerStyleObject,
   normalizeHex,
@@ -244,13 +249,17 @@ export function OnboardingWizard() {
       }
 
       const partnerId = partner?.id ?? createClientId("partner");
+      const cleanGreeting = values.voiceSettings.greetingOverride
+        ? sanitizeSingleLine(values.voiceSettings.greetingOverride, 240)
+        : "";
+
       const profile: PartnerProfile = {
         id: partnerId,
         ownerUid: user.uid,
         slug: cleanSlug,
-        businessName: values.businessName.trim(),
+        businessName: sanitizeBusinessName(values.businessName),
         category: values.category,
-        description: values.description.trim(),
+        description: sanitizeDescription(values.description, 240),
         timezone: values.timezone,
         currency: values.currency,
         defaultLocale: locale,
@@ -260,9 +269,7 @@ export function OnboardingWizard() {
           enabled: values.voiceSettings.enabled,
           syncVoiceWithUiLocale: values.voiceSettings.syncVoiceWithUiLocale,
           voiceAgentLocale: values.voiceSettings.voiceAgentLocale,
-          ...(values.voiceSettings.greetingOverride?.trim()
-            ? { greetingOverride: values.voiceSettings.greetingOverride.trim() }
-            : {}),
+          ...(cleanGreeting ? { greetingOverride: cleanGreeting } : {}),
         },
         onboardingCompleted: true,
         createdAt: partner?.createdAt ?? nowIso,
@@ -272,8 +279,8 @@ export function OnboardingWizard() {
       const services: ServiceItem[] = values.services.map((item, idx) => ({
         id: item.id || createClientId("srv"),
         partnerId,
-        name: item.name.trim(),
-        description: item.description.trim(),
+        name: sanitizeSingleLine(item.name, 80),
+        description: sanitizeDescription(item.description, 240),
         durationMinutes: item.durationMinutes,
         bufferMinutes: item.bufferMinutes,
         priceAmount: item.priceAmount,

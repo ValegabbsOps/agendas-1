@@ -13,6 +13,17 @@ import {
   toOccupiedWindows,
 } from "@/lib/scheduling/publicAvailability";
 import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/security/rateLimit";
+import {
+  sanitizeClientName,
+  sanitizeClientNotes,
+  sanitizeEmail,
+  sanitizeSingleLine,
+} from "@/lib/security/sanitize";
+import {
   createBookingInputSchema,
   isoDateSchema,
   slugSchema,
@@ -25,15 +36,10 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
 };
 
-function sanitiseInlineText(value: string): string {
-  return value.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim();
-}
-
-function sanitiseMultilineText(value: string): string {
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .trim();
-}
+const VOICE_TOOLS_RATE_LIMIT = {
+  limit: 60,
+  windowMs: 60_000,
+};
 
 const listServicesToolSchema = z.object({
   tool: z.literal("list_services"),
@@ -100,22 +106,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Normalise slug casing safely before Zod regex checks.
+  // Normalise and sanitise string arguments safely before Zod validation.
   if (body && typeof body === "object" && !Array.isArray(body)) {
     const record = body as Record<string, unknown>;
     if (record.args && typeof record.args === "object" && !Array.isArray(record.args)) {
       const args = { ...(record.args as Record<string, unknown>) };
       if (typeof args.slug === "string") {
-        args.slug = args.slug.trim().toLowerCase();
+        args.slug = sanitizeSingleLine(args.slug, 48).toLowerCase();
+      }
+      if (typeof args.serviceId === "string") {
+        args.serviceId = sanitizeSingleLine(args.serviceId, 80);
       }
       if (typeof args.clientName === "string") {
-        args.clientName = sanitiseInlineText(args.clientName);
+        args.clientName = sanitizeClientName(args.clientName);
       }
       if (typeof args.clientEmail === "string") {
-        args.clientEmail = sanitiseInlineText(args.clientEmail).toLowerCase();
+        args.clientEmail = sanitizeEmail(args.clientEmail);
       }
       if (typeof args.clientNotes === "string") {
-        const cleanedNotes = sanitiseMultilineText(args.clientNotes);
+        const cleanedNotes = sanitizeClientNotes(args.clientNotes);
         if (cleanedNotes) {
           args.clientNotes = cleanedNotes;
         } else {
@@ -138,8 +147,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const repo = getRepository();
   const payload = parsed.data;
+  const clientIp = getClientIp(request);
+  const rateCheck = checkRateLimit({
+    key: `voice-tools:${clientIp}:${payload.tool}`,
+    limit: VOICE_TOOLS_RATE_LIMIT.limit,
+    windowMs: VOICE_TOOLS_RATE_LIMIT.windowMs,
+  });
+  if (!rateCheck.allowed) {
+    return rateLimitExceededResponse(rateCheck.retryAfterSeconds);
+  }
+
+  const repo = getRepository();
   const partner = await repo.getPartnerBySlug(payload.args.slug);
 
   if (!partner) {

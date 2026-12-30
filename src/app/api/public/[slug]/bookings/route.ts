@@ -12,6 +12,17 @@ import {
   toPublicPartnerSummary,
 } from "@/lib/scheduling/publicAvailability";
 import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/security/rateLimit";
+import {
+  sanitizeClientName,
+  sanitizeClientNotes,
+  sanitizeEmail,
+  sanitizeSingleLine,
+} from "@/lib/security/sanitize";
+import {
   createBookingInputSchema,
   isoDateSchema,
   slugSchema,
@@ -23,13 +34,10 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
 };
 
-function sanitiseInlineText(value: string): string {
-  return value.replace(/[\u0000-\u001F\u007F]/g, "").trim();
-}
-
-function sanitiseMultilineText(value: string): string {
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
-}
+const PUBLIC_BOOKING_RATE_LIMIT = {
+  limit: 20,
+  windowMs: 60_000,
+};
 
 export async function GET(
   request: NextRequest,
@@ -129,6 +137,16 @@ export async function POST(
     );
   }
 
+  const clientIp = getClientIp(request);
+  const rateCheck = checkRateLimit({
+    key: `public-booking:${clientIp}:${parsedSlug.data}`,
+    limit: PUBLIC_BOOKING_RATE_LIMIT.limit,
+    windowMs: PUBLIC_BOOKING_RATE_LIMIT.windowMs,
+  });
+  if (!rateCheck.allowed) {
+    return rateLimitExceededResponse(rateCheck.retryAfterSeconds);
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -159,23 +177,30 @@ export async function POST(
 
   const sanitisedNotes =
     typeof rawRecord.clientNotes === "string"
-      ? sanitiseMultilineText(rawRecord.clientNotes)
+      ? sanitizeClientNotes(rawRecord.clientNotes)
       : undefined;
 
   const candidate = {
     slug: parsedSlug.data,
     serviceId:
-      typeof rawRecord.serviceId === "string" ? rawRecord.serviceId.trim() : "",
-    date: typeof rawRecord.date === "string" ? rawRecord.date.trim() : "",
+      typeof rawRecord.serviceId === "string"
+        ? sanitizeSingleLine(rawRecord.serviceId, 80)
+        : "",
+    date:
+      typeof rawRecord.date === "string"
+        ? sanitizeSingleLine(rawRecord.date, 16)
+        : "",
     startTime:
-      typeof rawRecord.startTime === "string" ? rawRecord.startTime.trim() : "",
+      typeof rawRecord.startTime === "string"
+        ? sanitizeSingleLine(rawRecord.startTime, 10)
+        : "",
     clientName:
       typeof rawRecord.clientName === "string"
-        ? sanitiseInlineText(rawRecord.clientName)
+        ? sanitizeClientName(rawRecord.clientName)
         : "",
     clientEmail:
       typeof rawRecord.clientEmail === "string"
-        ? sanitiseInlineText(rawRecord.clientEmail).toLowerCase()
+        ? sanitizeEmail(rawRecord.clientEmail)
         : "",
     ...(sanitisedNotes ? { clientNotes: sanitisedNotes } : {}),
     source: "manual" as const,

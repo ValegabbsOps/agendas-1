@@ -1,24 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, Database, Layers, Sparkles, SlidersHorizontal } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Check, Database } from "lucide-react";
 import { useTheme } from "next-themes";
-import { BrandSplash } from "@/components/brand/BrandSplash";
 import {
   AnimatedCalendarIcon,
-  AnimatedCheckIcon,
-  AnimatedClockIcon,
   AnimatedGlobeIcon,
   AnimatedMicIcon,
   AnimatedSparklesIcon,
-  AnimatedSunMoonIcon,
 } from "@/components/icons/AnimatedIcons";
-import {
-  AnimatedTabs,
-  type AnimatedTabItem,
-} from "@/components/motion/AnimatedTabs";
 import { MorphingSurface } from "@/components/motion/MorphingSurface";
-import { TransitionPanel } from "@/components/motion/TransitionPanel";
 import { CenteredBrandHero } from "@/components/shared/CenteredBrandHero";
 import { PartnerBrandHeader } from "@/components/shared/PartnerBrandHeader";
 import { PoweredByFooter } from "@/components/shared/PoweredByFooter";
@@ -29,18 +21,15 @@ import type { DataMode } from "@/lib/repositories";
 import {
   DEFAULT_BRAND_COLOR,
   generatePartnerThemeVars,
+  getContrastRatio,
   type ThemeMode,
 } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import type { CSSProperties } from "react";
 
 export interface HomeValidationViewProps {
   dataMode: DataMode;
 }
 
-type PreviewTab = "palette" | "motion" | "runtime";
-
-const TAB_ORDER: ReadonlyArray<PreviewTab> = ["palette", "motion", "runtime"];
 const emptySubscribe = () => () => {};
 
 export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
@@ -52,23 +41,6 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
     () => false,
   );
   const [brandHex, setBrandHex] = useState(DEFAULT_BRAND_COLOR);
-  const [activeTab, setActiveTab] = useState<PreviewTab>("palette");
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [iconsActive, setIconsActive] = useState(false);
-  const [showSplashPreview, setShowSplashPreview] = useState(false);
-
-  useEffect(() => {
-    if (!showSplashPreview) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setShowSplashPreview(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showSplashPreview]);
 
   const activeMode: ThemeMode =
     mounted && resolvedTheme === "dark" ? "dark" : "light";
@@ -78,13 +50,6 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
     [brandHex, activeMode],
   );
   const partnerStyle = themeVars as CSSProperties;
-
-  function handleTabChange(next: PreviewTab): void {
-    const prevIdx = TAB_ORDER.indexOf(activeTab);
-    const nextIdx = TAB_ORDER.indexOf(next);
-    setDirection(nextIdx >= prevIdx ? 1 : -1);
-    setActiveTab(next);
-  }
 
   const swatches = [
     { hex: "#0F766E", label: t.home.swatchTeal },
@@ -100,24 +65,6 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
     { level: 3, label: t.heatmap.level3 },
     { level: 4, label: t.heatmap.level4 },
   ] as const;
-
-  const tabs: ReadonlyArray<AnimatedTabItem<PreviewTab>> = [
-    {
-      value: "palette",
-      label: t.home.tabPalette,
-      icon: <Layers className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-    {
-      value: "motion",
-      label: t.home.tabMotion,
-      icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-    {
-      value: "runtime",
-      label: t.home.tabRuntime,
-      icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />,
-    },
-  ];
 
   const routes = [
     {
@@ -146,270 +93,252 @@ export function HomeValidationView({ dataMode }: HomeValidationViewProps) {
     },
   ] as const;
 
-  const animatedIconDemos = [
+  const pillars = [
     {
-      key: "calendar",
-      label: t.home.iconLabelCalendar,
-      node: <AnimatedCalendarIcon size={20} active={iconsActive} />,
+      id: "partner",
+      eyebrow: t.home.pillarPartnerLabel,
+      title: t.home.pillarPartnerTitle,
+      body: t.home.pillarPartnerBody,
+      href: "/dashboard",
+      cta: t.home.pillarPartnerCta,
+      icon: <AnimatedCalendarIcon size={20} active={false} />,
+      bullets: [
+        t.home.pillarPartnerBullet1,
+        t.home.pillarPartnerBullet2,
+        t.home.pillarPartnerBullet3,
+      ],
     },
     {
-      key: "check",
-      label: t.home.iconLabelCheck,
-      node: <AnimatedCheckIcon size={20} active={iconsActive} />,
-    },
-    {
-      key: "clock",
-      label: t.home.iconLabelClock,
-      node: <AnimatedClockIcon size={20} active={iconsActive} />,
-    },
-    {
-      key: "mic",
-      label: t.home.iconLabelMic,
-      node: <AnimatedMicIcon size={20} active={iconsActive} />,
-    },
-    {
-      key: "sparkles",
-      label: t.home.iconLabelSparkles,
-      node: <AnimatedSparklesIcon size={20} active={iconsActive} />,
-    },
-    {
-      key: "sunmoon",
-      label: t.home.iconLabelSunMoon,
-      node: <AnimatedSunMoonIcon size={20} active={iconsActive} />,
-    },
-    {
-      key: "globe",
-      label: t.home.iconLabelGlobe,
-      node: <AnimatedGlobeIcon size={20} active={iconsActive} />,
+      id: "public",
+      eyebrow: t.home.pillarPublicLabel,
+      title: t.home.pillarPublicTitle,
+      body: t.home.pillarPublicBody,
+      href: "/mayfair-atelier",
+      cta: t.home.pillarPublicCta,
+      icon: <AnimatedMicIcon size={20} active={false} />,
+      bullets: [
+        t.home.pillarPublicBullet1,
+        t.home.pillarPublicBullet2,
+        t.home.pillarPublicBullet3,
+      ],
     },
   ] as const;
-
-  if (showSplashPreview) {
-    return (
-      <BrandSplash
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSplashPreview(false)}
-          >
-            {t.home.closeSplashButton}
-          </Button>
-        }
-      />
-    );
-  }
 
   return (
     <div
       style={partnerStyle}
-      className="flex min-h-dvh w-full flex-1 flex-col bg-background text-foreground"
+      className="flex min-h-dvh w-full flex-1 flex-col overflow-x-clip bg-background text-foreground"
     >
       <PartnerBrandHeader />
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-4 py-10 sm:px-6 md:py-16">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-4 py-10 sm:px-6 md:gap-16 md:py-16">
         <CenteredBrandHero title={t.home.title} subtitle={t.home.subtitle}>
-          <Badge variant="outline" className="gap-1.5 font-mono text-xs">
-            <Database className="h-3.5 w-3.5" aria-hidden="true" />
-            {dataMode === "firebase"
-              ? t.common.dataModeFirebase
-              : t.common.dataModeLocalDemo}
-          </Badge>
-          <span className="text-xs text-muted-foreground">{t.home.badge}</span>
+          <div className="flex flex-col items-center gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Button
+                asChild
+                size="lg"
+                style={{
+                  backgroundColor: "var(--brand-primary)",
+                  color: "var(--brand-primary-foreground)",
+                }}
+                className="border-0 hover:opacity-90"
+              >
+                <Link href="/dashboard">
+                  {t.home.ctaDashboard}
+                  <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline">
+                <Link href="/mayfair-atelier">
+                  {t.home.ctaPublicBooking}
+                  <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="ghost">
+                <Link href="/login">{t.home.ctaSignIn}</Link>
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+              <Badge variant="outline" className="gap-1.5 font-mono text-xs">
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                {dataMode === "firebase"
+                  ? t.common.dataModeFirebase
+                  : t.common.dataModeLocalDemo}
+              </Badge>
+              <span className="text-xs text-muted-foreground">{t.home.badge}</span>
+            </div>
+          </div>
         </CenteredBrandHero>
 
         <section
-          aria-label={t.home.previewTabsAria}
-          className="flex flex-col gap-6 border-y border-border/80 py-8"
+          aria-labelledby="home-pillars-heading"
+          className="flex flex-col gap-8 border-t border-border/80 pt-10"
         >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <AnimatedTabs
-              items={tabs}
-              value={activeTab}
-              onValueChange={handleTabChange}
-              layoutId="home-preview-tabs"
-              idPrefix="home-preview"
-              ariaLabel={t.home.previewTabsAria}
-              size="sm"
-            />
-
-            <p className="font-mono text-xs tabular-nums text-muted-foreground">
-              {activeMode === "dark" ? t.home.heatModeDark : t.home.heatModeLight}{" "}
-              · {brandHex}
+          <div className="flex flex-col gap-1.5">
+            <h2
+              id="home-pillars-heading"
+              className="text-xl font-semibold tracking-tight text-foreground"
+            >
+              {t.home.pillarsHeading}
+            </h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              {t.home.pillarsBody}
             </p>
           </div>
 
-          <TransitionPanel
-            activeKey={activeTab}
-            direction={direction}
-            id={`home-preview-panel-${activeTab}`}
-            role="tabpanel"
-            ariaLabelledBy={`home-preview-tab-${activeTab}`}
-          >
-            {activeTab === "palette" ? (
-              <div className="flex flex-col gap-5 pt-1">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 className="text-base font-semibold tracking-tight text-foreground">
-                      {t.home.tokensHeading}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {t.home.paletteContrastNote}
-                    </p>
-                  </div>
-
-                  <div
-                    role="group"
-                    aria-label={t.home.paletteAccentLabel}
-                    className="flex shrink-0 flex-wrap items-center gap-2"
-                  >
-                    {swatches.map((swatch) => {
-                      const isSelected = swatch.hex === brandHex;
-                      return (
-                        <button
-                          key={swatch.hex}
-                          type="button"
-                          onClick={() => setBrandHex(swatch.hex)}
-                          aria-label={`${t.home.paletteAccentLabel}: ${swatch.label}`}
-                          aria-pressed={isSelected}
-                          title={swatch.label}
-                          className={cn(
-                            "flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                            isSelected &&
-                              "ring-2 ring-foreground ring-offset-2 ring-offset-background",
-                          )}
-                          style={{ backgroundColor: swatch.hex }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-                  {heatLevels.map((item) => {
-                    const hex = themeVars[`--heat-${item.level}`] ?? "";
-                    return (
-                      <div
-                        key={item.level}
-                        style={{
-                          backgroundColor: `var(--heat-${item.level})`,
-                          color: `var(--heat-${item.level}-fg)`,
-                        }}
-                        className="flex min-h-24 flex-col items-center justify-between rounded-lg px-2.5 py-3 text-center transition-colors"
-                      >
-                        <span className="font-mono text-xs font-semibold tabular-nums">
-                          {item.level}
-                        </span>
-                        <span className="text-xs font-medium">{item.label}</span>
-                        <span className="font-mono text-xs tabular-nums opacity-85">
-                          {hex}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {activeTab === "motion" ? (
-              <div className="flex flex-col gap-5 pt-1">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="max-w-lg">
-                    <h2 className="text-base font-semibold tracking-tight text-foreground">
-                      {t.home.motionHeading}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {t.home.motionBody}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant={iconsActive ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setIconsActive((prev) => !prev)}
-                    >
-                      {iconsActive
-                        ? t.home.resetIconState
-                        : t.home.toggleIconActive}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowSplashPreview(true)}
-                    >
-                      {t.home.previewSplashButton}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-                  {animatedIconDemos.map((demo) => (
+          <div className="grid gap-8 md:grid-cols-2 md:gap-10">
+            {pillars.map((pillar) => (
+              <article
+                key={pillar.id}
+                className="flex flex-col justify-between gap-6 border-t border-border/70 pt-6"
+              >
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center gap-3">
                     <div
-                      key={demo.key}
-                      className="flex flex-col items-center justify-center gap-2 rounded-lg bg-muted/60 px-2 py-4 text-foreground"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+                      style={{
+                        backgroundColor: "var(--brand-soft)",
+                        color: "var(--brand-soft-foreground)",
+                      }}
                     >
-                      {demo.node}
-                      <span className="text-xs text-muted-foreground">
-                        {demo.label}
-                      </span>
+                      {pillar.icon}
                     </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {pillar.eyebrow}
+                      </p>
+                      <h3 className="text-lg font-semibold tracking-tight text-foreground">
+                        {pillar.title}
+                      </h3>
+                    </div>
+                  </div>
 
-            {activeTab === "runtime" ? (
-              <div className="flex flex-col gap-4 pt-1">
-                <div>
-                  <h2 className="text-base font-semibold tracking-tight text-foreground">
-                    {t.home.environmentHeading}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {t.home.environmentBody}
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {pillar.body}
                   </p>
+
+                  <ul className="flex flex-col gap-2.5 text-sm text-foreground">
+                    {pillar.bullets.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          style={{ color: "var(--brand-primary)" }}
+                          aria-hidden="true"
+                        />
+                        <span className="leading-snug">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-lg bg-muted/60 p-4">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t.home.activeModeLabel}
-                    </p>
-                    <p className="mt-1 font-mono text-xs font-semibold text-foreground">
-                      {dataMode === "firebase"
-                        ? t.common.dataModeFirebase
-                        : t.common.dataModeLocalDemo}
-                    </p>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      {dataMode === "firebase"
-                        ? t.common.dataModeFirebaseHint
-                        : t.common.dataModeLocalDemoHint}
-                    </p>
-                  </div>
-
-                  <div className="rounded-lg bg-muted/60 p-4">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t.home.typographySampleLabel}
-                    </p>
-                    <p className="mt-2 font-mono text-xs tabular-nums text-foreground">
-                      {t.home.typographyMonoSample}
-                    </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {t.common.informativePriceNote}
-                    </p>
-                  </div>
+                <div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={pillar.href}>
+                      {pillar.cta}
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
                 </div>
-              </div>
-            ) : null}
-          </TransitionPanel>
+              </article>
+            ))}
+          </div>
         </section>
 
-        <section className="flex flex-col gap-4">
+        <section
+          aria-labelledby="home-heatmap-heading"
+          className="flex flex-col gap-6 border-t border-border/80 pt-10"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-xl">
+              <h2
+                id="home-heatmap-heading"
+                className="text-xl font-semibold tracking-tight text-foreground"
+              >
+                {t.home.tokensHeading}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {t.home.paletteContrastNote}
+              </p>
+            </div>
+
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <div
+                role="group"
+                aria-label={t.home.paletteAccentLabel}
+                className="flex flex-wrap items-center gap-2"
+              >
+                {swatches.map((swatch) => {
+                  const isSelected = swatch.hex === brandHex;
+                  return (
+                    <button
+                      key={swatch.hex}
+                      type="button"
+                      onClick={() => setBrandHex(swatch.hex)}
+                      aria-label={`${t.home.paletteAccentLabel}: ${swatch.label}`}
+                      aria-pressed={isSelected}
+                      title={swatch.label}
+                      className={cn(
+                        "flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        isSelected &&
+                          "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+                      )}
+                      style={{ backgroundColor: swatch.hex }}
+                    />
+                  );
+                })}
+              </div>
+
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                {activeMode === "dark" ? t.home.heatModeDark : t.home.heatModeLight}
+                {" · "}
+                {brandHex}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {heatLevels.map((item) => {
+              const bgHex = themeVars[`--heat-${item.level}`] ?? "#FFFFFF";
+              const fgHex = themeVars[`--heat-${item.level}-fg`] ?? "#0A0A0C";
+              const ratio = getContrastRatio(bgHex, fgHex).toFixed(1);
+              return (
+                <div
+                  key={item.level}
+                  style={{
+                    backgroundColor: `var(--heat-${item.level})`,
+                    color: `var(--heat-${item.level}-fg)`,
+                  }}
+                  className="flex min-h-28 flex-col items-center justify-between gap-2 rounded-lg px-3 py-3.5 text-center transition-colors"
+                >
+                  <span className="font-mono text-xs font-semibold tabular-nums">
+                    {t.home.heatLevelPrefix} {item.level}
+                  </span>
+                  <span className="text-xs font-medium">{item.label}</span>
+                  <span className="font-mono text-xs tabular-nums opacity-90">
+                    {bgHex}
+                  </span>
+                  <span className="font-mono text-xs tabular-nums opacity-85">
+                    {t.home.contrastRatioPrefix} {ratio}:1
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-muted-foreground">{t.home.heatmapLiveNote}</p>
+        </section>
+
+        <section
+          aria-labelledby="home-routes-heading"
+          className="flex flex-col gap-5 border-t border-border/80 pt-10"
+        >
           <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            <h2
+              id="home-routes-heading"
+              className="text-xl font-semibold tracking-tight text-foreground"
+            >
               {t.home.routesHeading}
             </h2>
             <p className="text-sm text-muted-foreground">{t.home.routesBody}</p>

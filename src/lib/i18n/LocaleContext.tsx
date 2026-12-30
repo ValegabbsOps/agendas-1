@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import type { Locale as DateFnsLocale } from "date-fns";
@@ -64,6 +64,45 @@ function persistLocale(locale: Locale): void {
   }
 }
 
+let inMemoryLocale: Locale | null = null;
+const localeListeners = new Set<() => void>();
+
+function subscribeLocale(listener: () => void): () => void {
+  localeListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      localeListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LOCALE_STORAGE_KEY) {
+      inMemoryLocale = isSupportedLocale(event.newValue)
+        ? event.newValue
+        : null;
+      listener();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    localeListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getClientLocaleSnapshot(fallback: Locale): Locale {
+  if (inMemoryLocale) {
+    return inMemoryLocale;
+  }
+  const stored = readStoredLocale();
+  return stored ?? fallback;
+}
+
+function notifyLocaleListeners(): void {
+  for (const listener of localeListeners) {
+    listener();
+  }
+}
+
 export interface LocaleContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
@@ -82,24 +121,23 @@ export function LocaleProvider({
   children,
   initialLocale = DEFAULT_LOCALE,
 }: LocaleProviderProps) {
-  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    () => getClientLocaleSnapshot(initialLocale),
+    () => initialLocale,
+  );
 
   useEffect(() => {
-    const stored = readStoredLocale();
-    if (stored && stored !== initialLocale) {
-      setLocaleState(stored);
-      document.documentElement.lang = stored;
-    } else {
-      document.documentElement.lang = initialLocale;
-    }
-  }, [initialLocale]);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
+    inMemoryLocale = next;
     persistLocale(next);
     if (typeof document !== "undefined") {
       document.documentElement.lang = next;
     }
+    notifyLocaleListeners();
   }, []);
 
   const value = useMemo<LocaleContextValue>(

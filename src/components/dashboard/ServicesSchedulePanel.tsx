@@ -32,6 +32,10 @@ import {
   blocksHaveOverlap,
   timeToMinutes,
 } from "@/lib/scheduling/engine";
+import {
+  sanitizeDescription,
+  sanitizeSingleLine,
+} from "@/lib/security/sanitize";
 import { serviceItemSchema, weeklyScheduleSchema } from "@/lib/validation/schemas";
 import type {
   DayOfWeek,
@@ -188,6 +192,8 @@ export function ServicesSchedulePanel({
       const candidate = draftServices[i]!;
       const parsed = serviceItemSchema.safeParse({
         ...candidate,
+        name: sanitizeSingleLine(candidate.name, 80),
+        description: sanitizeDescription(candidate.description, 280),
         partnerId: partner.id,
         currency: partner.currency,
         sortOrder: i,

@@ -43,6 +43,10 @@ import {
 } from "@/lib/onboarding/helpers";
 import { getRepository, RepositoryError } from "@/lib/repositories";
 import {
+  sanitizeBusinessName,
+  sanitizeDescription,
+} from "@/lib/security/sanitize";
+import {
   DEFAULT_BRAND_COLOR,
   adaptBrandColorForMode,
   getContrastRatio,
@@ -287,11 +291,13 @@ export function BrandVoiceSettingsPanel({
       return;
     }
 
+    const cleanGreeting = sanitizeDescription(greetingOverride, 240);
+
     const candidate: PartnerProfile = {
       ...partner,
-      businessName: businessName.trim(),
+      businessName: sanitizeBusinessName(businessName),
       category,
-      description: description.trim(),
+      description: sanitizeDescription(description, 400),
       slug: normalisedSlug,
       timezone,
       currency,
@@ -302,9 +308,7 @@ export function BrandVoiceSettingsPanel({
         enabled: voiceEnabled,
         syncVoiceWithUiLocale,
         voiceAgentLocale: syncVoiceWithUiLocale ? locale : voiceAgentLocale,
-        ...(greetingOverride.trim()
-          ? { greetingOverride: greetingOverride.trim() }
-          : {}),
+        ...(cleanGreeting ? { greetingOverride: cleanGreeting } : {}),
       },
       updatedAt: new Date().toISOString(),
     };

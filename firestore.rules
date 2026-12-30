@@ -1,0 +1,183 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isPartnerOwner(partnerId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/partners/$(partnerId))
+        && request.auth.uid == get(/databases/$(database)/documents/partners/$(partnerId)).data.ownerUid;
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.matches('^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$');
+    }
+
+    function isValidHexColor(hex) {
+      return hex is string
+        && hex.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidIsoDate(value) {
+      return value is string
+        && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTime(value) {
+      return value is string
+        && value.matches('^(?:[01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isValidEmail(value) {
+      return value is string
+        && value.size() >= 5
+        && value.size() <= 160
+        && value.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidPartnerWrite(data) {
+      return data.ownerUid is string
+        && isValidSlug(data.slug)
+        && isValidHexColor(data.brandColor)
+        && data.businessName is string
+        && data.businessName.size() >= 2
+        && data.businessName.size() <= 80;
+    }
+
+    function isValidBookingCreate(partnerId, bookingId, data) {
+      return data.keys().hasAll([
+          'partnerId',
+          'slug',
+          'serviceId',
+          'date',
+          'startTime',
+          'endTime',
+          'clientName',
+          'clientEmail',
+          'status',
+          'referenceCode',
+          'createdAt'
+        ])
+        && data.partnerId == partnerId
+        && data.serviceId is string
+        && data.serviceId.size() > 0
+        && isValidSlug(data.slug)
+        && isValidIsoDate(data.date)
+        && isValidTime(data.startTime)
+        && isValidTime(data.endTime)
+        && data.clientName is string
+        && data.clientName.size() >= 2
+        && data.clientName.size() <= 100
+        && isValidEmail(data.clientEmail)
+        && data.status == 'confirmed'
+        && data.referenceCode is string
+        && data.referenceCode.matches('^BK-[A-Z0-9]{5}$')
+        && (!('clientNotes' in data) || (data.clientNotes is string && data.clientNotes.size() <= 300))
+        && (!('source' in data)
+          || data.source in ['manual', 'voice']
+          || (data.source == 'partner' && isPartnerOwner(partnerId)))
+        && existsAfter(/databases/$(database)/documents/partners/$(partnerId)/slotLocks/$(data.date + '_' + data.startTime.replace(':', '')))
+        && getAfter(/databases/$(database)/documents/partners/$(partnerId)/slotLocks/$(data.date + '_' + data.startTime.replace(':', ''))).data.bookingId == bookingId;
+    }
+
+    match /partners/{partnerId} {
+      // Public reads are strictly limited to published tenants; owners may read drafts.
+      allow read: if resource.data.onboardingCompleted == true
+        || (isAuthenticated() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerUid == request.auth.uid
+        && isValidPartnerWrite(request.resource.data);
+
+      // Block malicious ownerUid reassignment on update.
+      allow update: if isAuthenticated()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && isValidPartnerWrite(request.resource.data);
+
+      allow delete: if false;
+
+      match /services/{serviceId} {
+        allow read: if true;
+        allow write: if isPartnerOwner(partnerId);
+      }
+
+      match /weeklySchedule/{docId} {
+        allow read: if true;
+        allow write: if isPartnerOwner(partnerId);
+      }
+
+      match /dateOverrides/{docId} {
+        allow read: if true;
+        allow write: if isPartnerOwner(partnerId);
+      }
+
+      match /bookings/{bookingId} {
+        // PUBLIC READ STRICTLY FORBIDDEN — zero client PII exposure.
+        allow read: if isPartnerOwner(partnerId);
+
+        allow create: if isValidBookingCreate(partnerId, bookingId, request.resource.data);
+
+        // Updates and cancellations strictly restricted to the owning partner.
+        allow update: if isPartnerOwner(partnerId)
+          && request.resource.data.partnerId == resource.data.partnerId
+          && request.resource.data.status in ['confirmed', 'cancelled'];
+
+        allow delete: if false;
+      }
+
+      match /slotLocks/{lockId} {
+        allow read: if isPartnerOwner(partnerId);
+
+        // Atomic slot lock: only creatable when vacant and tied to a confirmed booking slot.
+        allow create: if !exists(/databases/$(database)/documents/partners/$(partnerId)/slotLocks/$(lockId))
+          && request.resource.data.keys().hasAll([
+            'bookingId',
+            'date',
+            'startTime',
+            'endTime',
+            'status'
+          ])
+          && request.resource.data.bookingId is string
+          && request.resource.data.bookingId.size() > 0
+          && request.resource.data.status == 'confirmed'
+          && isValidIsoDate(request.resource.data.date)
+          && isValidTime(request.resource.data.startTime)
+          && isValidTime(request.resource.data.endTime)
+          && lockId == (request.resource.data.date + '_' + request.resource.data.startTime.replace(':', ''));
+
+        allow update, delete: if isPartnerOwner(partnerId);
+      }
+    }
+
+    match /slugs/{slug} {
+      allow read: if true;
+
+      allow create: if isAuthenticated()
+        && isValidSlug(slug)
+        && request.resource.data.slug == slug
+        && request.resource.data.partnerId is string
+        && getAfter(/databases/$(database)/documents/partners/$(request.resource.data.partnerId)).data.ownerUid == request.auth.uid;
+
+      allow update: if isAuthenticated()
+        && isValidSlug(slug)
+        && resource.data.partnerId is string
+        && request.resource.data.partnerId == resource.data.partnerId
+        && request.resource.data.slug == slug
+        && isPartnerOwner(resource.data.partnerId);
+
+      allow delete: if isAuthenticated()
+        && resource.data.partnerId is string
+        && isPartnerOwner(resource.data.partnerId);
+    }
+
+    // Default deny-all fallback for every unmatched collection or path.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
